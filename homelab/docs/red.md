@@ -35,7 +35,23 @@ flowchart LR
 | dmz | 10.10.30.0/24 | .1 | `cyberlab-dmz` | Servicios expuestos y apps vulnerables |
 | attacker | 10.10.99.0/24 | .1 | `cyberlab-attacker` | Máquina atacante |
 
-Cada VM tiene además un **adaptador NAT de Vagrant** (10.0.2.15). Se usa sólo para `vagrant ssh`: la ruta por defecto y el DNS se mueven al router (`provision/linux-client.sh`).
+## `eth0`: interfaz de gestión, fuera del diseño del lab
+
+Todas las VMs tienen una placa `eth0` que **no forma parte de la red del lab** y no aparece en el diagrama. La agrega Vagrant automáticamente (Adaptador 1, tipo NAT de VirtualBox) porque la necesita para entrar por SSH y configurar las máquinas.
+
+| | Detalle |
+|---|---|
+| Quién la crea | Vagrant, siempre, como primer adaptador |
+| IP | `10.0.2.15` por DHCP, en **todas** las VMs: cada una tiene su propia red NAT aislada, así que no chocan |
+| Gateway / DHCP / DNS | `10.0.2.2` / `10.0.2.2` / `10.0.2.3`: los simula el motor NAT de VirtualBox, dentro del host, no hay VM detrás |
+| Equivalente real | Red de gestión **fuera de banda** (puerto Mgmt de Cisco, iLO, iDRAC) |
+
+Cómo se trata en cada máquina:
+
+- **Clientes** (`soc-siem`, `dmz-web` y siguientes): queda **neutralizada**. `provision/linux-client.sh` le quita la ruta por defecto, el DNS, las rutas a DNS y el IPv6, así que sólo sirve para `vagrant ssh`. Todo el tráfico real sale por la placa del lab hacia el router.
+- **Router**: se **reutiliza a propósito** como salida a Internet (WAN). Es la `eth0` de las reglas `oifname "eth0" masquerade` y "Salida a Internet".
+
+> **Limitación conocida:** con root en una VM, alguien podría rehabilitar `eth0` y salir sin pasar por el firewall. Se acepta en un lab (ver D-06 en [decisiones.md](decisiones.md)). En una red real, la red de gestión se aísla y se monitorea especialmente.
 
 ## Política de firewall (forward)
 
