@@ -21,6 +21,7 @@ Formato corto tipo ADR: contexto → decisión → consecuencias.
   - `bcdedit /set hypervisorlaunchtype off` y reiniciar. Esto deshabilita WSL2 y Docker.
   - `bcdedit /set hypervisorlaunchtype auto` y reiniciar, para volver a la configuración original.
 - **Consecuencias:** hay que elegir entre "modo lab" y "modo Docker" por sesión de trabajo.
+- **Hallazgo (0.1):** en modo NEM (se ve en `VBox.log`: `HM: ... fall back to NEM: AMD-V is not available`), una VM Ubuntu con 2 vCPUs se colgó en el arranque, con el controlador de disco sin responder. Con 1 vCPU arranca bien. Por eso las VMs Linux usan `cpus: 1`. Si se desactiva el hipervisor de Windows, se puede volver a probar con 2.
 
 ## D-04 · Presupuesto de RAM y perfiles
 

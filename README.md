@@ -25,7 +25,7 @@ Leyenda de origen: **P** propio · **I** integración de terceros · **C** contr
 ### 0. Homelab
 | # | Proyecto | Tipo | Origen | Estado |
 |---|---|---|---|---|
-| 0.1 | [Red segmentada y router-firewall](homelab/) | LAB | P | 🚧 |
+| 0.1 | [Red segmentada y router-firewall](homelab/) | LAB | P | ✅ |
 | 0.2 | [Dominio Active Directory](homelab/) | LAB | P | 🔜 |
 | 0.3 | [Stack de monitoreo](homelab/) | LAB | I | 🔜 |
 | 0.4 | [Zona atacante y objetivos](homelab/) | OSS | I | 🔜 |

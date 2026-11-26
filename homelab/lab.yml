@@ -37,7 +37,7 @@ machines:
     role: linux
     box: linux
     memory: 1024
-    cpus: 2
+    cpus: 1             # Con VirtualBox en modo NEM (Hyper-V activo), 2 vCPUs colgaban el arranque. Ver D-03.
     interfaces:
       - { net: soc, ip: 10.10.20.10 }
 

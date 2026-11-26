@@ -25,7 +25,7 @@ for net in corp soc dmz attacker; do
   [[ -n "$ifname" ]] || { echo "No hay interfaz con IP ${NET_IP[$net]} ($net)" >&2; exit 1; }
   NET_IF[$net]="$ifname"
 done
-WAN_IF="$(ip -o -4 addr show | awk '$4 ~ /^10\.0\.2\./ {print $2; exit}')"   # Adaptador NAT de VirtualBox
+WAN_IF="$(ip -o -4 addr show | awk '$4 ~ /^10\.0\.2\./ && !f {print $2; f=1}')"   # Adaptador NAT de VirtualBox (sin `exit`: evita SIGPIPE con pipefail)
 [[ -n "$WAN_IF" ]] || { echo "No encontré el adaptador NAT (10.0.2.x)" >&2; exit 1; }
 
 echo "[router] WAN=$WAN_IF corp=${NET_IF[corp]} soc=${NET_IF[soc]} dmz=${NET_IF[dmz]} attacker=${NET_IF[attacker]}"

@@ -1,6 +1,6 @@
 # Homelab de ciberseguridad
 
-![Rama](https://img.shields.io/badge/rama-0%20Homelab-black) ![Tipo](https://img.shields.io/badge/tipo-LAB-green) ![Origen](https://img.shields.io/badge/origen-Propio-lightgrey) ![Estado](https://img.shields.io/badge/estado-0.1%20en%20curso-yellow)
+![Rama](https://img.shields.io/badge/rama-0%20Homelab-black) ![Tipo](https://img.shields.io/badge/tipo-LAB-green) ![Origen](https://img.shields.io/badge/origen-Propio-lightgrey) ![Estado](https://img.shields.io/badge/estado-0.1%20completo-brightgreen)
 
 > **TL;DR:** un laboratorio reproducible con un solo comando. Tiene 4 segmentos de red separados por un router-firewall con nftables, DNS propio y tests automáticos que verifican la política de red. Sobre esta plataforma corren todos los proyectos ofensivos y defensivos del portfolio.
 
@@ -20,7 +20,7 @@ Para practicar y probar herramientas, hace falta un entorno realista que se pued
 
 | # | Proyecto | Estado |
 |---|---|---|
-| 0.1 | Red segmentada y router-firewall | 🚧 |
+| 0.1 | Red segmentada y router-firewall | ✅ |
 | 0.2 | Dominio Active Directory | 🔜 |
 | 0.3 | Stack de monitoreo (Wazuh) | 🔜 |
 | 0.4 | Zona atacante y objetivos vulnerables | 🔜 |
@@ -95,13 +95,22 @@ $env:LAB_PROFILE = "blue"; vagrant up   # Otro perfil (cuando existan 0.2 y 0.3)
 
 | Métrica | Valor |
 |---|---|
-| Tiempo de `vagrant up` desde cero (perfil base) | _por medir_ |
-| Tests de política de red | _x / 9_ |
+| Tiempo de recrear las 2 VMs cliente desde cero (box ya descargada) | 1 min 44 s |
+| Tests de política de red | **9 / 9**, estable en corridas repetidas y después de reiniciar las VMs |
 | RAM usada (perfil base) | ~2.8 GB |
 
 ## 6. Lecciones aprendidas
 
-- _Completar a medida que avance: qué falló, cómo se resolvió, qué haría distinto._
+Cuatro problemas aparecieron al correr el lab por primera vez. Ninguno se veía leyendo el código:
+
+| Síntoma | Causa raíz | Arreglo | Lección |
+|---|---|---|---|
+| Una VM se colgaba en el arranque (`AHCI: Reset the HBA`) | Con el hipervisor de Windows activo, VirtualBox corre en modo NEM, y ahí las VMs Linux con 2 vCPUs se colgaban | 1 vCPU por VM (D-03) | Leer el `VBox.log`, no adivinar. La captura de la consola mostró que el problema era anterior al script |
+| Las VMs salían a Internet sin pasar por el router | La placa NAT se llama `enp0s3` en netplan y se renombra a `eth0`: el script configuraba un archivo que networkd no usaba | Preguntarle a `networkctl status` qué archivo usa cada placa | No deducir la configuración por nombres: consultar al sistema |
+| Tráfico a 1.1.1.1 e IPv6 salteaban el firewall | DHCP agrega rutas hacia sus DNS, y el router advertisement IPv6 de la NAT agrega una ruta por defecto | `RoutesToDNS=false` e `IPv6AcceptRA=no` en la placa NAT | Un firewall que sólo mira IPv4 deja pasar IPv6. Verificar con `ip route` **y** `ip -6 route` |
+| El script fallaba sólo a veces, con código 141 | `awk '{...; exit}'` cerraba el pipe, `networkctl` recibía SIGPIPE y `pipefail` + `set -e` abortaban | `awk` lee toda la entrada sin `exit` | Los bugs de timing se reproducen recreando desde cero y ejecutando con `bash -x` |
+
+También: el test de "puerto alcanzable" dio un falso `FILTERED` en el primer contacto (ARP + modo NEM lento). Por eso subí el timeout de `lab-check` de 3 a 5 segundos.
 
 ## 7. Código de terceros y créditos
 
