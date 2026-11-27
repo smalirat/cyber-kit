@@ -6,11 +6,21 @@
 #   vagrant up dmz-web              -> levanta una máquina puntual
 
 require "yaml"
+require "json"
 
 LAB = YAML.load_file(File.join(__dir__, "lab.yml"))
 PROFILE = ENV.fetch("LAB_PROFILE", "base")
 PROFILE_MACHINES = LAB["profiles"][PROFILE] or
   abort "Perfil desconocido '#{PROFILE}'. Opciones: #{LAB['profiles'].keys.join(', ')}"
+
+# Active Directory (0.2): empresa ficticia, debilidades y flag para sembrarlas
+COMPANY = YAML.load_file(File.join(__dir__, "ad", "empresa.yml"))
+WEAKNESSES = YAML.load_file(File.join(__dir__, "ad", "debilidades.yml"))
+AD_VULNERABLE = ENV.fetch("LAB_VULN", LAB["ad_vulnerable"].to_s).match?(/\A(1|true)\z/i)
+DOMAIN_DN = LAB["domain"].split(".").map { |part| "DC=#{part}" }.join(",")
+
+# PowerShell 5.1 no lee YAML: los datos viajan como JSON en Base64 (sin problemas de tildes ni comillas)
+def b64_json(data) = [data.to_json].pack("m0")
 
 Vagrant.configure("2") do |config|
   config.vm.box_check_update = false
@@ -28,6 +38,12 @@ Vagrant.configure("2") do |config|
         node.vm.boot_timeout = 1800         # En modo NEM Windows arranca lento
         node.winrm.timeout = 1800
         node.winrm.retry_limit = 30
+
+        # Red del lab en CADA arranque: Vagrant reconfigura la placa al levantar y borra la ruta por defecto
+        nic = m["interfaces"].first
+        net_args = ["-Ip", nic["ip"], "-Gateway", LAB["networks"][nic["net"]]["gateway"]]
+        net_args += ["-Dns", LAB["services"]["dc"]] if m["role"] == "windows-client"   # El DNS de una estación es el DC
+        node.vm.provision "shell", name: "win-net", path: "provision/windows-net.ps1", args: net_args, run: "always"
       end
 
       m["interfaces"].each do |nic|
@@ -49,11 +65,17 @@ Vagrant.configure("2") do |config|
         args = m["interfaces"].map { |n| "#{n['net']}=#{n['ip']}" }
         args << "siem=#{LAB['services']['siem']}" << "dc=#{LAB['services']['dc']}" << "domain=#{LAB['domain']}"
         node.vm.provision "shell", name: "router", path: "provision/router.sh", args: args
-      when "linux"
+      when "linux", "siem"
         nic = m["interfaces"].first
         gateway = LAB["networks"][nic["net"]]["gateway"]
         node.vm.provision "shell", name: "linux-client", path: "provision/linux-client.sh",
           args: ["ip=#{nic['ip']}", "gw=#{gateway}", "domain=#{LAB['domain']}"]
+        if m["role"] == "siem"
+          # Dashboard de Wazuh accesible desde el host (sólo localhost), por el adaptador NAT de gestión
+          node.vm.network "forwarded_port", guest: 443, host: LAB["wazuh"]["dashboard_port"], host_ip: "127.0.0.1"
+          node.vm.provision "shell", name: "siem", path: "provision/siem.sh",
+            args: ["version=#{LAB['wazuh']['version']}", "port=#{LAB['wazuh']['dashboard_port']}"]
+        end
       when "windows-dc"
         nic = m["interfaces"].first
         gateway = LAB["networks"][nic["net"]]["gateway"]
@@ -65,6 +87,34 @@ Vagrant.configure("2") do |config|
         # Fase 2: ya como DC, DNS del dominio y verificación.
         node.vm.provision "shell", name: "dc-post", path: "provision/windows-dc.ps1",
           args: ["-Phase", "post"] + common
+        # Etapa 2: la empresa ficticia (OUs, grupos, usuarios, delegaciones)
+        node.vm.provision "shell", name: "ad-data", path: "provision/windows-ad-data.ps1",
+          args: ["-DataB64", b64_json(COMPANY), "-Password", LAB["lab_password"], "-Domain", LAB["domain"]]
+        # Etapa 4: debilidades sembradas, o revertidas si el flag está apagado
+        node.vm.provision "shell", name: "ad-vuln", path: "provision/windows-ad-vuln.ps1",
+          args: ["-DataB64", b64_json(WEAKNESSES), "-Enabled", AD_VULNERABLE.to_s, "-Password", LAB["lab_password"]]
+      when "windows-client"
+        nic = m["interfaces"].first
+        gateway = LAB["networks"][nic["net"]]["gateway"]
+        common = ["-Hostname", name, "-Ip", nic["ip"], "-Gateway", gateway, "-DcIp", LAB["services"]["dc"], "-Domain", LAB["domain"],
+                  "-OUPath", "OU=#{COMPANY['ou_equipos']},OU=#{COMPANY['ou_raiz']},#{DOMAIN_DN}",
+                  # Cuenta "vagrant" de la box: en el DC quedó como administradora del dominio
+                  "-JoinUser", "#{LAB['netbios']}\\vagrant", "-JoinPassword", "vagrant"]
+        node.vm.provision "shell", name: "ws-join", path: "provision/windows-client.ps1",
+          args: ["-Phase", "join"] + common, reboot: true
+        node.vm.provision "shell", name: "ws-post", path: "provision/windows-client.ps1",
+          args: ["-Phase", "post"] + common
+      end
+
+      # 0.3: agente del SIEM en todas las máquinas (el SIEM se monitorea a sí mismo)
+      case m["role"]
+      when "router", "linux"
+        node.vm.provision "shell", name: "wazuh-agent", path: "provision/wazuh-agent.sh",
+          args: ["manager=#{LAB['services']['siem']}", "version=#{LAB['wazuh']['version']}"]
+      when /\Awindows/
+        node.vm.provision "shell", name: "wazuh-agent", path: "provision/wazuh-agent.ps1",
+          args: ["-Manager", LAB["services"]["siem"], "-Version", LAB["wazuh"]["version"],
+                 "-SysmonConfigUrl", LAB["sysmon_config"]]
       end
     end
   end

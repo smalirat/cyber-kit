@@ -1,0 +1,68 @@
+# Empresa ficticia que vive dentro del dominio lab.local (proyecto 0.2, etapa 2).
+# El script provision/windows-ad-data.ps1 lee este archivo y crea en AD las OUs, los grupos y los usuarios.
+# Para cambiar la empresa, se edita acá y se corre: vagrant provision corp-dc --provision-with ad-data
+#
+# Convenciones:
+#   - Usuario de login (sAMAccountName): inicial del nombre + apellido, en minúsculas y sin tildes (Martín Gómez -> mgomez).
+#   - Cada área tiene una OU con el mismo nombre y un grupo GG-<Área> con todos sus empleados.
+#   - Contraseña: la lab_password de lab.yml. Las contraseñas débiles a propósito llegan en la etapa 4, detrás de un flag.
+
+empresa: Cyberlab Logística S.A.
+rubro: Distribución y logística
+ou_raiz: Cyberlab          # Todo cuelga de OU=Cyberlab,DC=lab,DC=local
+
+areas:
+  IT:
+    descripcion: Soporte, infraestructura y sistemas
+    usuarios:
+      - { nombre: Martín,   apellido: Gómez,     cargo: Jefe de IT,                grupos: [Domain Admins] }
+      - { nombre: Lucía,    apellido: Fernández, cargo: Administradora de sistemas, grupos: [Domain Admins] }
+      - { nombre: Tomás,    apellido: Herrera,   cargo: Soporte técnico,            grupos: [Helpdesk] }
+
+  Ventas:
+    descripcion: Comercial y atención a clientes
+    usuarios:
+      - { nombre: Carolina, apellido: Ruiz,      cargo: Gerente comercial }
+      - { nombre: Diego,    apellido: Sosa,      cargo: Ejecutivo de cuentas }
+      - { nombre: Valeria,  apellido: Medina,    cargo: Ejecutiva de cuentas }
+      - { nombre: Pablo,    apellido: Acosta,    cargo: Ejecutivo de cuentas }
+      - { nombre: Florencia, apellido: Castro,   cargo: Atención al cliente }
+      - { nombre: Nicolás,  apellido: Romero,    cargo: Atención al cliente }
+
+  Finanzas:
+    descripcion: Contabilidad, tesorería y facturación
+    usuarios:
+      - { nombre: Silvia,   apellido: Navarro,   cargo: Gerente de finanzas }
+      - { nombre: Javier,   apellido: Molina,    cargo: Contador }
+      - { nombre: Agustina, apellido: Ortiz,     cargo: Tesorera }
+      - { nombre: Ramiro,   apellido: Peralta,   cargo: Facturación }
+
+  RRHH:
+    descripcion: Recursos humanos y liquidación de sueldos
+    usuarios:
+      - { nombre: Mariana,  apellido: Ibáñez,    cargo: Jefa de RRHH }
+      - { nombre: Gonzalo,  apellido: Suárez,    cargo: Liquidación de sueldos }
+      - { nombre: Paula,    apellido: Domínguez, cargo: Selección de personal }
+
+  Ciberseguridad:
+    descripcion: Seguridad de la información y respuesta a incidentes
+    usuarios:
+      - { nombre: Jhon, apellido: Doe, cargo: Analista de seguridad }
+
+    
+
+# Grupos que no son de un área. Los grupos integrados de Windows (Domain Admins) ya existen y no se crean.
+# resetea_password_en: el grupo puede resetear contraseñas de los usuarios de esas áreas (delegación de AD).
+# IT queda afuera a propósito: soporte no debe poder tomar las cuentas de los administradores.
+grupos_extra:
+  - nombre: Helpdesk
+    descripcion: Soporte de primer nivel, resetea contraseñas de usuarios
+    resetea_password_en: [Ventas, Finanzas, RRHH, Ciberseguridad]
+
+# Cuentas que usan los programas, no las personas. En las empresas reales suelen ser el eslabón débil.
+cuentas_servicio:
+  - { nombre: svc-backup, descripcion: Agente de backup nocturno }
+  - { nombre: svc-sql,    descripcion: Motor de base de datos de facturación }
+
+# OU para las computadoras unidas al dominio (corp-ws01 en la etapa 3)
+ou_equipos: Equipos

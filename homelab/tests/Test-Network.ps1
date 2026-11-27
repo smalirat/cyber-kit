@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Verifica que la política de red del homelab se cumple (proyecto 0.1).
+  Verifica que la política de red del homelab se cumple (proyectos 0.1 a 0.3).
 .DESCRIPTION
   Ejecuta `lab-check` dentro de cada VM vía `vagrant ssh` y compara con el resultado esperado.
   Requiere el perfil base levantado:  vagrant up
@@ -14,7 +14,9 @@ $tests = @(
   @{ From = 'dmz-web';  Check = 'dns deb.debian.org';          Expect = 'OK';         Desc = 'DNS resuelve vía router (dnsmasq)' }
   @{ From = 'dmz-web';  Check = 'http https://deb.debian.org'; Expect = 'OK';         Desc = 'NAT de salida funciona' }
   @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 22';          Expect = 'FILTERED';   Desc = 'DMZ NO puede administrar el SOC' }
-  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 1514';        Expect = 'CLOSED';     Desc = 'DMZ llega al puerto de agentes del SIEM (sin servicio aún)' }
+  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 1514';        Expect = 'OPEN';       Desc = 'DMZ llega al puerto de eventos de Wazuh (0.3)' }
+  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 9200';        Expect = 'FILTERED';   Desc = 'DMZ NO llega al indexer del SIEM' }
+  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 443';         Expect = 'FILTERED';   Desc = 'DMZ NO llega al dashboard del SIEM' }
   @{ From = 'dmz-web';  Check = 'tcp 10.10.30.1 22';           Expect = 'FILTERED';   Desc = 'DMZ NO puede administrar el router' }
   @{ From = 'soc-siem'; Check = 'route';                       Expect = '10.10.20.1'; Desc = 'El SOC sale a Internet por el router' }
   @{ From = 'soc-siem'; Check = 'tcp 10.10.30.10 22';          Expect = 'OPEN';       Desc = 'El SOC administra la DMZ' }

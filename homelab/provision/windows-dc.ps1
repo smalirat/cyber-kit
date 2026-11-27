@@ -3,7 +3,7 @@
   Convierte la VM en el controlador de dominio del lab (proyecto 0.2, etapa 1).
 .DESCRIPTION
   Corre DENTRO de la VM Windows y lo llama el Vagrantfile en dos fases:
-    promote : red del lab + instala AD DS + crea el bosque (después Vagrant reinicia)
+    promote : instala AD DS + crea el bosque (después Vagrant reinicia)
     post    : DNS del dominio (forwarder al router, sólo IP del lab) + verificación
   Las dos fases son idempotentes: se pueden repetir con `vagrant provision corp-dc`.
 #>
@@ -24,25 +24,11 @@ function Get-LabNics {
   @{ Lab = $lab.InterfaceIndex; Nat = $nat.InterfaceIndex }
 }
 
-# La placa NAT es de gestión (WinRM de Vagrant) y no existe en el diseño del lab (ver docs/red.md):
-#  - métrica alta: el tráfico prefiere el gateway del lab
-#  - no se registra en DNS: si no, el dominio publicaría 10.0.2.15 como IP del DC y los clientes fallarían
-function Set-LabNetwork($nics) {
-  Set-NetIPInterface -InterfaceIndex $nics.Nat -InterfaceMetric 9000
-  Set-NetIPInterface -InterfaceIndex $nics.Lab -InterfaceMetric 5
-  Set-DnsClient -InterfaceIndex $nics.Nat -RegisterThisConnectionsAddress $false
-  $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex $nics.Lab -ErrorAction SilentlyContinue
-  if (-not $route) {
-    New-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex $nics.Lab -NextHop $Gateway -RouteMetric 0 | Out-Null
-  }
-  Write-Host "[dc] Red: gateway $Gateway por la placa del lab; la NAT queda sólo para gestión"
-}
+# Métricas, ruta por defecto y "no registrar la NAT en DNS" las aplica windows-net.ps1 en cada arranque.
 
 $nics = Get-LabNics
 
 if ($Phase -eq 'promote') {
-  Set-LabNetwork $nics
-
   if ((Get-CimInstance Win32_ComputerSystem).DomainRole -ge 4) {
     Write-Host "[dc] Ya es controlador de dominio, no hay nada que promover"
     return
@@ -62,7 +48,6 @@ if ($Phase -eq 'promote') {
 }
 
 # --- Fase post: ya es DC ---------------------------------------------------
-Set-LabNetwork $nics
 
 # La box viene con ADWS (Active Directory Web Services) deshabilitado, y sin él no andan los cmdlets Get-AD*
 Set-Service ADWS -StartupType Automatic

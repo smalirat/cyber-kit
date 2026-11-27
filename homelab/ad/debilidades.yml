@@ -1,0 +1,39 @@
+# Debilidades sembradas a propósito en el dominio (proyecto 0.2, etapa 4).
+# ⚠️ SPOILER del proyecto 1.4 (kill chain en AD): si querés atacar el dominio "a ciegas", no leas más abajo.
+#
+# Se aplican sólo si lab.yml tiene `ad_vulnerable: true` (o con $env:LAB_VULN="1").
+# Con el flag apagado, provision/windows-ad-vuln.ps1 las REVIERTE: el mismo dominio sirve "sano" o "vulnerable".
+# Detalle de cada una, cómo se explota y cómo se detecta: docs/vulnerabilidades.md
+
+# V-00: política de contraseñas débil y sin bloqueo de cuenta -> password spraying (T1110.003)
+politica:
+  complejidad: false
+  largo_minimo: 6
+
+debilidades:
+  - id: V-01
+    tipo: asrep               # Cuenta sin preautenticación Kerberos: cualquiera pide su AS-REP y lo crackea offline
+    usuario: pacosta
+    password: chocolate1
+    attck: T1558.004
+
+  - id: V-02
+    tipo: kerberoast          # Cuenta de servicio con SPN y contraseña débil: cualquier usuario del dominio pide su ticket y lo crackea
+    usuario: svc-sql
+    password: P@ssw0rd
+    spn: MSSQLSvc/corp-sql.lab.local:1433
+    attck: T1558.003
+
+  - id: V-03
+    tipo: password_en_descripcion   # La contraseña inicial quedó en el campo descripción, que lee cualquier usuario del dominio
+    usuario: fcastro
+    password: Bienvenido2026
+    descripcion: "Ingreso 03/2026 - clave inicial Bienvenido2026"
+    attck: T1552
+
+  - id: V-04
+    tipo: grupo_privilegiado  # Cuenta de backup en Backup Operators: puede copiar la base del DC (NTDS.dit) y sacar todos los hashes
+    usuario: svc-backup
+    password: backup123
+    grupo: Backup Operators
+    attck: T1003.003

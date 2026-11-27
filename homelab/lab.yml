@@ -7,6 +7,8 @@ netbios: LAB
 # Contraseña de laboratorio (modo de recuperación del DC y, en la etapa 2, usuarios de prueba).
 # Es pública a propósito: el lab es aislado y descartable. NUNCA reutilizarla fuera del lab.
 lab_password: Lab-Passw0rd-2026
+# Debilidades de AD (ad/debilidades.yml). false = dominio sano. Se puede forzar sin editar: $env:LAB_VULN="1"
+ad_vulnerable: false
 
 boxes:
   linux: bento/ubuntu-24.04
@@ -19,6 +21,13 @@ networks:
   soc:      { cidr: 10.10.20.0/24, gateway: 10.10.20.1, desc: "SIEM y herramientas de defensa" }
   dmz:      { cidr: 10.10.30.0/24, gateway: 10.10.30.1, desc: "Servicios expuestos y apps vulnerables" }
   attacker: { cidr: 10.10.99.0/24, gateway: 10.10.99.1, desc: "Máquina atacante" }
+
+# SIEM (0.3). La versión del agente nunca debe ser más nueva que la del manager.
+wazuh:
+  version: 4.14.11
+  dashboard_port: 8443     # https://localhost:8443 desde el host
+# Configuración de Sysmon de SwiftOnSecurity, fijada a un commit para que el lab sea reproducible
+sysmon_config: https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/1836897f12fbd6a0a473665ef6abc34a6b497e31/sysmonconfig-export.xml
 
 services:
   siem: 10.10.20.10
@@ -38,10 +47,10 @@ machines:
       - { net: attacker, ip: 10.10.99.1 }
 
   soc-siem:
-    project: "0.1"      # En 0.3 se instala Wazuh y la memoria sube a 4096
-    role: linux
+    project: "0.3"      # Red en 0.1, Wazuh all-in-one en 0.3
+    role: siem
     box: linux
-    memory: 1024
+    memory: 4096        # Mínimo de Wazuh all-in-one (indexer + manager + dashboard)
     cpus: 1             # Con VirtualBox en modo NEM (Hyper-V activo), 2 vCPUs colgaban el arranque. Ver D-03.
     interfaces:
       - { net: soc, ip: 10.10.20.10 }
@@ -55,7 +64,7 @@ machines:
     interfaces:
       - { net: dmz, ip: 10.10.30.10 }
 
-  # --- Próximos proyectos (deshabilitados hasta implementarlos) ---
+  # --- Active Directory (0.2) ---
   corp-dc:
     project: "0.2"
     role: windows-dc
@@ -67,7 +76,6 @@ machines:
 
   corp-ws01:
     project: "0.2"
-    enabled: false      # Etapa 3 del 0.2
     role: windows-client
     box: windows-client
     memory: 3072
@@ -75,6 +83,7 @@ machines:
     interfaces:
       - { net: corp, ip: 10.10.10.21 }
 
+  # --- Próximos proyectos (deshabilitados hasta implementarlos) ---
   attacker-kali:
     project: "0.4"
     enabled: false
@@ -87,6 +96,6 @@ machines:
 # Qué máquinas arrancan con `vagrant up` según LAB_PROFILE (por defecto: base).
 # Las máquinas deshabilitadas se ignoran. En una PC hogareña, no levantar blue y red juntos.
 profiles:
-  base: [router, soc-siem, dmz-web]                                   # ~2.8 GB
+  base: [router, soc-siem, dmz-web]                                   # ~5.8 GB (SIEM a 4 GB)
   blue: [router, soc-siem, corp-dc, corp-ws01]                         # ~9.8 GB (con SIEM a 4 GB)
   red:  [router, attacker-kali, corp-dc, corp-ws01, dmz-web]           # ~9.4 GB
