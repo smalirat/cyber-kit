@@ -19,10 +19,19 @@ $tests = @(
   @{ From = 'soc-siem'; Check = 'route';                       Expect = '10.10.20.1'; Desc = 'El SOC sale a Internet por el router' }
   @{ From = 'soc-siem'; Check = 'tcp 10.10.30.10 22';          Expect = 'OPEN';       Desc = 'El SOC administra la DMZ' }
   @{ From = 'soc-siem'; Check = 'tcp 10.10.20.1 22';           Expect = 'OPEN';       Desc = 'El SOC administra el router' }
+  # --- 0.2: controlador de dominio (sólo si corp-dc está prendido) ---
+  @{ From = 'soc-siem'; Check = 'resolve corp-dc.lab.local';   Expect = '10.10.10.10'; Desc = 'El dominio resuelve al DC por su IP del lab (no la NAT)'; Needs = 'corp-dc' }
+  @{ From = 'soc-siem'; Check = 'tcp 10.10.10.10 389';         Expect = 'OPEN';        Desc = 'El SOC llega al LDAP del DC'; Needs = 'corp-dc' }
+  @{ From = 'dmz-web';  Check = 'tcp 10.10.10.10 445';         Expect = 'FILTERED';    Desc = 'La DMZ NO llega al SMB del DC'; Needs = 'corp-dc' }
 )
 
+# Máquinas encendidas: los tests que dependen de una VM apagada se saltean
+$running = vagrant status --machine-readable | ForEach-Object { $f = $_ -split ','; if ($f[2] -eq 'state' -and $f[3] -eq 'running') { $f[1] } }
+
 $failed = 0
+$skipped = 0
 foreach ($t in $tests) {
+  if ($t.Needs -and $running -notcontains $t.Needs) { $skipped++; continue }
   $raw = vagrant ssh $t.From -c "lab-check $($t.Check)" 2>$null
   $got = ($raw | Where-Object { $_ -match '\S' } | Select-Object -Last 1)
   if ($null -ne $got) { $got = $got.Trim() }
@@ -34,9 +43,11 @@ foreach ($t in $tests) {
 }
 
 Write-Host ""
+$ran = $tests.Count - $skipped
+if ($skipped) { Write-Host "$skipped tests salteados (su VM está apagada)." -ForegroundColor DarkGray }
 if ($failed -eq 0) {
-  Write-Host "Todos los tests pasaron ($($tests.Count))." -ForegroundColor Green
+  Write-Host "Todos los tests pasaron ($ran)." -ForegroundColor Green
   exit 0
 }
-Write-Host "$failed de $($tests.Count) tests fallaron." -ForegroundColor Red
+Write-Host "$failed de $ran tests fallaron." -ForegroundColor Red
 exit 1

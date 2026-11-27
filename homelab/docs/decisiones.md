@@ -47,3 +47,28 @@ Formato corto tipo ADR: contexto → decisión → consecuencias.
 - **Contexto:** Vagrant necesita el adaptador 1 en NAT para hacer SSH o WinRM.
 - **Decisión:** se mantiene, pero sin ruta por defecto ni DNS (con drop-ins de systemd-networkd). Todo el tráfico de las VMs pasa por el router.
 - **Limitación conocida:** alguien con root en una VM podría salir por el adaptador NAT y saltear el router. Es aceptable en un lab y queda documentado como "red de gestión fuera de banda".
+
+## D-07 · Controlador de dominio en Server Core, con boxes de gusztavvargadr
+
+- **Contexto:** el DC necesita Windows Server. Las licencias de evaluación sirven 180 días, y armar una box propia con Packer es un proyecto en sí mismo (queda para 0.5).
+- **Decisión:**
+  - Usar las boxes públicas `gusztavvargadr/windows-server-2022-standard-core` y `gusztavvargadr/windows-11`, que traen WinRM listo para Vagrant.
+  - Usar **Server Core**, sin escritorio: consume menos RAM y disco, y se administra 100 % por PowerShell, que es lo que se automatiza de todos modos.
+- **Consecuencias:**
+  - Las boxes son de un tercero (ver THIRD_PARTY.md) y pueden cambiar entre versiones. Por eso el script verifica en vez de asumir (D-08).
+  - Para usar herramientas gráficas (Usuarios y equipos de AD), se usa RSAT desde `corp-ws01`, como en una empresa real.
+
+## D-08 · Provisioning del DC verificable e idempotente
+
+- **Contexto:** la promoción a DC exige reiniciar a la mitad, y la box trajo sorpresas: ADWS deshabilitado, zonas DNS que no se crearon y registros que tardan en aparecer.
+- **Decisión:** `windows-dc.ps1` corre en dos fases.
+  - `promote` arma la red, instala AD DS y crea el bosque. Después Vagrant reinicia la VM.
+  - `post`:
+    - habilita ADWS y espera a AD;
+    - configura el DNS (escucha sólo en la IP del lab y reenvía lo externo al router);
+    - crea las zonas que falten;
+    - borra los registros con la IP de la NAT;
+    - espera a que existan el registro A del DC y los SRV del dominio.
+  - Cada paso chequea antes de actuar, así que `vagrant provision corp-dc` se puede repetir.
+- **Por qué la placa NAT no se registra en DNS:** si el DC publicara `10.0.2.15` (su IP de gestión, D-06), los clientes del lab intentarían hablarle a una IP inexistente en su red, y el join al dominio fallaría de forma intermitente.
+- **Consecuencias:** si algo falta, el provisioning falla con un mensaje claro en lugar de dejar un dominio a medias.

@@ -3,10 +3,15 @@
 
 name: cyberlab
 domain: lab.local
+netbios: LAB
+# Contraseña de laboratorio (modo de recuperación del DC y, en la etapa 2, usuarios de prueba).
+# Es pública a propósito: el lab es aislado y descartable. NUNCA reutilizarla fuera del lab.
+lab_password: Lab-Passw0rd-2026
 
 boxes:
   linux: bento/ubuntu-24.04
-  # 0.2 → windows-server / windows-client
+  windows-server: gusztavvargadr/windows-server-2022-standard-core   # Sin escritorio (Server Core)
+  windows-client: gusztavvargadr/windows-11
   # 0.4 → kali: kalilinux/rolling
 
 networks:
@@ -53,17 +58,18 @@ machines:
   # --- Próximos proyectos (deshabilitados hasta implementarlos) ---
   corp-dc:
     project: "0.2"
-    enabled: false
     role: windows-dc
+    box: windows-server
     memory: 2048
-    cpus: 2
+    cpus: 1             # Modo NEM: ver D-03
     interfaces:
       - { net: corp, ip: 10.10.10.10 }
 
   corp-ws01:
     project: "0.2"
-    enabled: false
+    enabled: false      # Etapa 3 del 0.2
     role: windows-client
+    box: windows-client
     memory: 3072
     cpus: 2
     interfaces:
