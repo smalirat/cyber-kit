@@ -14,7 +14,7 @@ boxes:
   linux: bento/ubuntu-24.04
   windows-server: gusztavvargadr/windows-server-2022-standard-core   # Sin escritorio (Server Core)
   windows-client: gusztavvargadr/windows-11
-  # 0.4 → kali: kalilinux/rolling
+  kali: kalilinux/rolling
 
 networks:
   corp:     { cidr: 10.10.10.0/24, gateway: 10.10.10.1, desc: "Usuarios y Active Directory" }
@@ -56,13 +56,16 @@ machines:
       - { net: soc, ip: 10.10.20.10 }
 
   dmz-web:
-    project: "0.1"      # En 0.4 aloja las apps vulnerables en Docker
+    project: "0.4"      # Red en 0.1, apps vulnerables en Docker en 0.4
     role: linux
     box: linux
-    memory: 1024
+    memory: 2048        # Docker + las apps del catálogo (cada una tiene mem_limit en dmz/compose.yml)
     cpus: 1
     interfaces:
       - { net: dmz, ip: 10.10.30.10 }
+    # Catálogo de dmz/compose.yml: qué apps vulnerables se levantan (cada una es un perfil de Compose)
+    #   juice-shop :3000  ·  dvwa :8080  ·  vampi :5000
+    apps: [juice-shop, dvwa, vampi]
 
   # --- Active Directory (0.2) ---
   corp-dc:
@@ -83,19 +86,20 @@ machines:
     interfaces:
       - { net: corp, ip: 10.10.10.21 }
 
-  # --- Próximos proyectos (deshabilitados hasta implementarlos) ---
+  # --- Zona atacante (0.4) ---
   attacker-kali:
     project: "0.4"
-    enabled: false
     role: kali
-    memory: 2560
-    cpus: 2
+    box: kali
+    memory: 2048
+    cpus: 1             # Modo NEM: ver D-03
     interfaces:
       - { net: attacker, ip: 10.10.99.10 }
 
 # Qué máquinas arrancan con `vagrant up` según LAB_PROFILE (por defecto: base).
 # Las máquinas deshabilitadas se ignoran. En una PC hogareña, no levantar blue y red juntos.
 profiles:
-  base: [router, soc-siem, dmz-web]                                   # ~5.8 GB (SIEM a 4 GB)
-  blue: [router, soc-siem, corp-dc, corp-ws01]                         # ~9.8 GB (con SIEM a 4 GB)
-  red:  [router, attacker-kali, corp-dc, corp-ws01, dmz-web]           # ~9.4 GB
+  base:       [router, soc-siem, dmz-web]                              # ~6.8 GB
+  blue:       [router, soc-siem, corp-dc, corp-ws01]                   # ~9.8 GB
+  red:        [router, attacker-kali, corp-dc, corp-ws01, dmz-web]     # ~9.8 GB
+  ataque-web: [router, attacker-kali, dmz-web]                         # ~4.8 GB: Kali contra las apps de la DMZ

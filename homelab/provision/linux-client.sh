@@ -62,26 +62,7 @@ resolvectl domain "$LAB_IF" "~." "$DOMAIN"
 resolvectl default-route "$NAT_IF" false
 resolvectl dns "$NAT_IF" "" 2>/dev/null || true
 
-# --- Utilidad de verificación usada por tests/Test-Network.ps1 ---
-cat > /usr/local/bin/lab-check <<'EOF'
-#!/usr/bin/env bash
-# lab-check route            -> IP del gateway usado para salir a Internet (192.0.2.1 = IP de documentación, sin rutas específicas)
-# lab-check dns  <nombre>    -> OK | FAIL
-# lab-check resolve <nombre> -> primera IPv4 que devuelve el DNS
-# lab-check http <url>       -> OK | FAIL
-# lab-check tcp  <host> <p>  -> OPEN (acepta) | CLOSED (rechaza: el firewall lo dejó pasar) | FILTERED (timeout: bloqueado)
-case "${1:-}" in
-  route) ip route get 192.0.2.1 | awk '{for (i = 1; i <= NF; i++) if ($i == "via") {print $(i+1); exit}}' ;;
-  dns)   getent ahostsv4 "$2" >/dev/null && echo OK || echo FAIL ;;
-  resolve) getent ahostsv4 "$2" | awk 'NR == 1 {print $1}' ;;
-  http)  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$2")"; [[ "$code" != "000" ]] && echo OK || echo FAIL ;;
-  tcp)   timeout 5 bash -c "</dev/tcp/$2/$3" 2>/dev/null; rc=$?
-         if   [[ $rc -eq 0   ]]; then echo OPEN
-         elif [[ $rc -eq 124 ]]; then echo FILTERED
-         else echo CLOSED; fi ;;
-  *)     echo "uso: lab-check route|dns|http|tcp" >&2; exit 2 ;;
-esac
-EOF
-chmod 755 /usr/local/bin/lab-check
+# --- Utilidad de verificación usada por los tests (el Vagrantfile la sube a /tmp/lab-check) ---
+install -m 755 /tmp/lab-check /usr/local/bin/lab-check
 
 echo "[linux-client] $(hostname): gateway $(lab-check route) por $LAB_IF, DNS $GW"

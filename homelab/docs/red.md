@@ -59,7 +59,7 @@ Política por defecto: **drop + log** (`LAB-FWD-DROP`).
 
 | Origen ↓ / Destino → | corp | soc | dmz | attacker | Internet |
 |---|---|---|---|---|---|
-| **corp** | — | Sólo 1514-1515/tcp al SIEM | 80, 443, 3000, 8080 | ❌ | ✅ |
+| **corp** | — | Sólo 1514-1515/tcp al SIEM | 80, 443, 3000, 5000, 8080 | ❌ | ✅ |
 | **soc** | ✅ | — | ✅ | ✅ | ✅ |
 | **dmz** | ❌ | Sólo 1514-1515/tcp al SIEM | — | ❌ | ✅ |
 | **attacker** | ✅ (alcance AD) | ❌ | ✅ | — | ✅ |

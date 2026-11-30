@@ -92,7 +92,7 @@ table inet filter {
     iifname \$SOC accept comment "El SOC alcanza todos los segmentos"
     oifname \$SOC ip daddr \$SIEM tcp dport { 1514, 1515 } accept comment "Agentes Wazuh hacia el SIEM"
     iifname \$ATTACKER oifname { \$DMZ, \$CORP } accept comment "Atacante hacia el alcance autorizado"
-    iifname \$CORP oifname \$DMZ tcp dport { 80, 443, 3000, 8080 } accept comment "Usuarios hacia apps de la DMZ"
+    iifname \$CORP oifname \$DMZ tcp dport { 80, 443, 3000, 5000, 8080 } accept comment "Usuarios hacia apps de la DMZ (0.4)"
     limit rate 10/second log prefix "LAB-FWD-DROP " level info
   }
 

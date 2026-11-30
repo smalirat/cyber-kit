@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Utilidad de verificación del homelab (la usan tests/*.ps1). Se instala en /usr/local/bin en Ubuntu y en Kali.
+# lab-check route            -> IP del gateway usado para salir a Internet (192.0.2.1 = IP de documentación, sin rutas específicas)
+# lab-check dns  <nombre>    -> OK | FAIL
+# lab-check resolve <nombre> -> primera IPv4 que devuelve el DNS
+# lab-check http <url>       -> OK | FAIL
+# lab-check page <url> <txt> -> FOUND si la respuesta contiene el texto, si no MISSING (verifica que responde la app correcta)
+# lab-check tcp  <host> <p>  -> OPEN (acepta) | CLOSED (rechaza: el firewall lo dejó pasar) | FILTERED (timeout: bloqueado)
+case "${1:-}" in
+  route) ip route get 192.0.2.1 | awk '{for (i = 1; i <= NF; i++) if ($i == "via") {print $(i+1); exit}}' ;;
+  dns)   getent ahostsv4 "$2" >/dev/null && echo OK || echo FAIL ;;
+  resolve) getent ahostsv4 "$2" | awk 'NR == 1 {print $1}' ;;
+  http)  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$2")"; [[ "$code" != "000" ]] && echo OK || echo FAIL ;;
+  page)  curl -s --max-time 15 "$2" | grep -qiF -- "$3" && echo FOUND || echo MISSING ;;
+  tcp)   timeout 5 bash -c "</dev/tcp/$2/$3" 2>/dev/null; rc=$?
+         if   [[ $rc -eq 0   ]]; then echo OPEN
+         elif [[ $rc -eq 124 ]]; then echo FILTERED
+         else echo CLOSED; fi ;;
+  *)     echo "uso: lab-check route|dns|resolve|http|page|tcp" >&2; exit 2 ;;
+esac

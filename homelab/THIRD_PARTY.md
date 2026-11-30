@@ -10,6 +10,12 @@
 | Sysmon | https://learn.microsoft.com/sysinternals/downloads/sysmon | La última al momento del provisioning | Licencia de Sysinternals (Microsoft) |
 | Configuración de Sysmon de SwiftOnSecurity | https://github.com/SwiftOnSecurity/sysmon-config | Commit `1836897` (fijado en `lab.yml`) | CC BY 4.0 (declarada en el encabezado del XML) |
 | auditd | Paquete de Ubuntu | El de 24.04 | GPL-2.0 |
+| Box `kalilinux/rolling` | https://www.kali.org/docs/virtualization/install-vagrant-guest-vm/ | 2026.2.0 | Varias (las de cada paquete de Kali) |
+| OWASP Juice Shop | https://github.com/juice-shop/juice-shop | v20.5.0 (fijada por digest en `dmz/compose.yml`) | MIT |
+| DVWA | https://github.com/digininja/DVWA | Imagen oficial `ghcr.io/digininja/dvwa`, fijada por digest | GPL-3.0 |
+| VAmPI | https://github.com/erev0s/VAmPI | Imagen `erev0s/vampi`, fijada por digest | MIT |
+| MariaDB (base de DVWA) | https://mariadb.org | 10.11, fijada por digest | GPL-2.0 |
+| Docker Engine y Compose | Paquetes `docker.io` y `docker-compose-v2` de Ubuntu | Los de 24.04 | Apache-2.0 |
 | nftables, dnsmasq | Paquetes de Ubuntu | Los de 24.04 | GPL-2.0 |
 
 Todo el resto del repo es código propio armado por mi y con ayuda de agentes.

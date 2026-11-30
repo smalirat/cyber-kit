@@ -120,3 +120,24 @@ Formato corto tipo ADR: contexto → decisión → consecuencias.
 - **Contexto:** el perfil `blue` (router, SIEM, DC y estación) suma ~9.75 GB. Con Docker Desktop y WSL2 abiertos (~3 GB), un navegador y el editor, en un host de 16 GB quedan ~7 GB para VMs.
 - **Decisión:** los tests se saltean las VMs apagadas, así que se puede verificar por partes. Por ejemplo, ronda A con router + SIEM + DC, y ronda B con router + SIEM + estación. Para usar `blue` entero, cerrar Docker Desktop y correr `wsl --shutdown`.
 - **Consecuencias:** es el "modo lab" contra "modo Docker" de D-03, ahora medido.
+
+## D-15 · Catálogo de apps vulnerables con perfiles de Docker Compose
+
+- **Contexto:** la DMZ tiene que alojar varias apps vulnerables, pero no siempre todas: la RAM es limitada y cada ejercicio usa una o dos.
+- **Decisión:**
+  - Un solo `dmz/compose.yml` en el que **cada app es un perfil**. `lab.yml` lista qué apps levanta `dmz-web` (`apps: [...]`).
+  - `dmz-apps.sh` levanta esos perfiles y borra los contenedores de las apps que se sacaron de la lista. Los encuentra por la etiqueta `com.docker.compose.project`, porque con un perfil inactivo Compose ya no los "ve".
+  - Imágenes fijadas por **digest** (`sha256`) y no sólo por tag: el tag `latest` cambia, y el lab tiene que levantar exactamente lo mismo cada vez.
+  - Cada app tiene un `mem_limit` medido, no inventado: Juice Shop usa ~170 MB y VAmPI ~125 MB. El primer límite de VAmPI (128 MB) quedaba al borde.
+  - El script deja cada app **lista para usar**: crea la base de DVWA por HTTP (con su token anti-CSRF) y la de VAmPI (`/createdb`).
+- **crAPI, fuera por ahora:** la v1.1.6 tiene 10 contenedores, entre ellos un chatbot con LLM que necesita una API key de OpenAI, y pide ~4 GB sólo. Se suma cuando la rama 4 (AppSec) lo necesite y haya RAM.
+- **Consecuencias:** agregar una app es sumar un servicio con su perfil a `compose.yml` y su nombre a `apps`. Para aplicar cambios: `vagrant provision dmz-web --provision-with dmz-compose,dmz-apps`.
+
+## D-16 · Kali sin agente del SIEM y con su propio script de red
+
+- **Contexto:** Kali no usa netplan ni systemd-networkd, así que `linux-client.sh` no le sirve. Además, es el atacante.
+- **Decisión:**
+  - `kali-client.sh` detecta si la red la maneja NetworkManager o ifupdown y aplica la misma política que en el resto del lab: la NAT nunca es ruta por defecto ni DNS.
+  - `lab-check` pasa a ser un archivo propio (`provision/lab-check`) que instalan Ubuntu y Kali.
+  - Kali **no** tiene agente de Wazuh: en un escenario real el atacante no reporta al SIEM de la víctima. Lo que se detecta, se detecta desde los objetivos y el router.
+- **Consecuencias:** las reglas de lo que el atacante puede y no puede tocar están en [alcance.md](alcance.md) y se verifican en `Test-Network.ps1`.

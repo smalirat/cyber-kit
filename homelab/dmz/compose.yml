@@ -1,0 +1,54 @@
+# Catálogo de aplicaciones vulnerables de la DMZ (proyecto 0.4).
+# Cada app es un PERFIL de Docker Compose: sólo se levantan las que figuran en `apps` de dmz-web en lab.yml.
+#   docker compose --profile juice-shop --profile dvwa up -d
+#
+# ⚠️ Son vulnerables A PROPÓSITO. Viven en la DMZ del lab, en una red interna de VirtualBox que no es
+#    alcanzable desde tu red real, y detrás del firewall del router (ver docs/alcance.md).
+#    Nunca publicarlas con un puerto reenviado al host ni exponerlas fuera del lab.
+#
+# Imágenes fijadas por digest (sha256): aunque el autor publique otra versión con el mismo tag,
+# el lab levanta exactamente la misma imagen. Para actualizar: cambiar tag y digest juntos.
+
+name: dmz
+
+services:
+  # OWASP Juice Shop: tienda web moderna (Angular + Node) con 100+ retos del OWASP Top 10
+  juice-shop:
+    profiles: [juice-shop]
+    image: bkimminich/juice-shop:v20.5.0@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09
+    ports: ["3000:3000"]
+    restart: unless-stopped
+    mem_limit: 512m              # Medido: ~170 MB en reposo
+
+  # DVWA: web PHP clásica (SQLi, XSS, command injection, file upload...) con niveles de dificultad
+  dvwa:
+    profiles: [dvwa]
+    image: ghcr.io/digininja/dvwa:latest@sha256:61167ec23fbf861f7d96a7beb4be3612d043d48dbc6b239d4f90d7e8cdff8115
+    ports: ["8080:80"]
+    environment:
+      DB_SERVER: dvwa-db
+    depends_on: [dvwa-db]
+    restart: unless-stopped
+    mem_limit: 256m
+
+  dvwa-db:
+    profiles: [dvwa]
+    image: mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
+    environment:
+      MYSQL_ROOT_PASSWORD: dvwa
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: p@ssw0rd      # La que DVWA espera por defecto
+    restart: unless-stopped
+    mem_limit: 256m
+
+  # VAmPI: API REST (Flask) con las vulnerabilidades del OWASP API Security Top 10
+  vampi:
+    profiles: [vampi]
+    image: erev0s/vampi:latest@sha256:0a5a224b6e14ae7da6a6ea265178ff71286ff903aec74adee98f660bb0e4ca12
+    ports: ["5000:5000"]
+    environment:
+      vulnerable: "1"               # 0 = versión corregida, útil para comparar
+      tokentimetolive: "3600"
+    restart: unless-stopped
+    mem_limit: 256m              # Medido: ~125 MB en reposo

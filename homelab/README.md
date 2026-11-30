@@ -1,8 +1,8 @@
 # Homelab de ciberseguridad
 
-![Rama](https://img.shields.io/badge/rama-0%20Homelab-black) ![Tipo](https://img.shields.io/badge/tipo-LAB-green) ![Origen](https://img.shields.io/badge/origen-Propio-lightgrey) ![Estado](https://img.shields.io/badge/estado-0.1%E2%80%930.3%20completos-brightgreen)
+![Rama](https://img.shields.io/badge/rama-0%20Homelab-black) ![Tipo](https://img.shields.io/badge/tipo-LAB-green) ![Origen](https://img.shields.io/badge/origen-Propio-lightgrey) ![Estado](https://img.shields.io/badge/estado-0.1%E2%80%930.4%20completos-brightgreen)
 
-> **TL;DR:** un laboratorio reproducible con un solo comando. Tiene 4 segmentos de red separados por un router-firewall con nftables, un dominio Active Directory con una empresa ficticia (y debilidades que se activan con un flag), y un SIEM Wazuh que recibe telemetría de todas las máquinas. 37 tests automáticos verifican la red, el dominio y la ingesta de eventos. Sobre esta plataforma corren todos los proyectos ofensivos y defensivos del portfolio.
+> **TL;DR:** un laboratorio reproducible con un solo comando. Tiene 4 segmentos de red separados por un router-firewall con nftables, un dominio Active Directory con una empresa ficticia (y debilidades que se activan con un flag), un SIEM Wazuh que recibe telemetría de todas las máquinas, y una zona atacante con Kali frente a un catálogo de apps vulnerables. 46 tests automáticos verifican la red, el dominio y la ingesta de eventos. Sobre esta plataforma corren todos los proyectos ofensivos y defensivos del portfolio.
 
 ## 1. Problema
 
@@ -24,7 +24,7 @@ Para practicar y probar herramientas, hace falta un entorno realista que se pued
 | 0.1 | Red segmentada y router-firewall | ✅ |
 | 0.2 | Dominio Active Directory | ✅ |
 | 0.3 | Stack de monitoreo (Wazuh) | ✅ |
-| 0.4 | Zona atacante y objetivos vulnerables | 🔜 |
+| 0.4 | Zona atacante y objetivos vulnerables | ✅ |
 | 0.5 | Plataforma: golden images, snapshots y CI | 🔜 |
 
 ## 3. Arquitectura
@@ -34,7 +34,7 @@ flowchart LR
   inet((Internet)) --- R[router<br/>nftables · NAT · DNS]
   R --- CORP[corp 10.10.10.0/24<br/>DC + estación]
   R --- SOC[soc 10.10.20.0/24<br/>SIEM]
-  R --- DMZ[dmz 10.10.30.0/24<br/>apps vulnerables]
+  R --- DMZ[dmz 10.10.30.0/24<br/>Juice Shop · DVWA · VAmPI]
   R --- ATK[attacker 10.10.99.0/24<br/>Kali]
 ```
 
@@ -42,21 +42,25 @@ flowchart LR
 |---|---|---|---|
 | router | .1 en cada segmento | Gateway, firewall, NAT, DNS | 0.1 |
 | soc-siem | 10.10.20.10 | SIEM Wazuh all-in-one | 0.1 / 0.3 |
-| dmz-web | 10.10.30.10 | Host de apps vulnerables | 0.1 |
+| dmz-web | 10.10.30.10 | Docker con el catálogo de apps vulnerables (`dmz/compose.yml`) | 0.1 / 0.4 |
 | corp-dc | 10.10.10.10 | Controlador de dominio `lab.local` (Server 2022 Core) | 0.2 |
 | corp-ws01 | 10.10.10.21 | Estación Windows 11 unida al dominio | 0.2 |
-| attacker-kali | 10.10.99.10 | Atacante | 0.4 |
+| attacker-kali | 10.10.99.10 | Atacante (Kali rolling, sin agente del SIEM) | 0.4 |
 
 ```text
 homelab/
 ├── lab.yml                    # Redes, máquinas, perfiles, versiones y flag ad_vulnerable
 ├── Vagrantfile                # Lee lab.yml y ad/*.yml
+├── dmz/compose.yml            # Catálogo de apps vulnerables: un perfil de Compose por app
 ├── ad/
 │   ├── empresa.yml            # Empresa ficticia: áreas, empleados, grupos, delegaciones
 │   └── debilidades.yml        # Debilidades sembradas (spoiler de la 1.4)
 ├── provision/
 │   ├── router.sh              # Forwarding, nftables, NAT, dnsmasq
-│   ├── linux-client.sh        # Gateway/DNS hacia el router + utilidad lab-check
+│   ├── linux-client.sh        # Gateway/DNS hacia el router (Ubuntu)
+│   ├── kali-client.sh         # Ídem para Kali (networkd + NetworkManager fuera)
+│   ├── lab-check              # Utilidad de verificación que usan los tests
+│   ├── dmz-apps.sh            # Docker + las apps de `apps` en lab.yml
 │   ├── siem.sh                # Wazuh all-in-one + regla propia + utilidad siem-check
 │   ├── wazuh-agent.sh         # Agente Wazuh + auditd (Linux)
 │   ├── windows-net.ps1        # Red de los Windows, en cada arranque
@@ -67,10 +71,10 @@ homelab/
 │   └── wazuh-agent.ps1        # Sysmon + agente Wazuh (Windows)
 ├── scripts/Setup-Host.ps1     # Prepara Windows (VirtualBox, Vagrant, dónde guardar las VMs)
 ├── tests/
-│   ├── Test-Network.ps1       # Política de red (14)
+│   ├── Test-Network.ps1       # Política de red, incluida la zona atacante (23)
 │   ├── Test-AD.ps1            # Dominio, empresa, estación y debilidades según el modo (16)
 │   └── Test-SIEM.ps1          # Genera eventos y verifica que lleguen al SIEM (7)
-└── docs/                      # red.md, decisiones.md, vulnerabilidades.md, siem.md
+└── docs/                      # red.md, decisiones.md, vulnerabilidades.md, siem.md, alcance.md
 ```
 
 ## 4. Cómo reproducirlo
@@ -94,6 +98,12 @@ vagrant up corp-dc corp-ws01
 
 # 4. (0.3) Verificar que la telemetría llega al SIEM (genera eventos y los busca)
 .\tests\Test-SIEM.ps1
+
+# 5. (0.4) Zona atacante: Kali contra las apps de la DMZ (perfil liviano, ~4.8 GB)
+vagrant box add kalilinux/rolling --provider virtualbox
+$env:LAB_PROFILE = "ataque-web"; vagrant up
+.\tests\Test-Network.ps1
+vagrant ssh attacker-kali          # Antes de atacar: leer docs/alcance.md
 ```
 
 Modo vulnerable del dominio (ver [docs/vulnerabilidades.md](docs/vulnerabilidades.md)):
@@ -128,6 +138,8 @@ vagrant ssh soc-siem -c "sudo cat /root/wazuh-passwords.txt"   # Contraseña del
 | Tests de AD (0.2) | **16 / 16 en modo sano y 16 / 16 en modo vulnerable** |
 | Tests de ingesta del SIEM (0.3) | **7 / 7**: SSH fallido, auditd, drops del firewall, logins fallidos del dominio y Sysmon de DC y estación |
 | Empresa ficticia | 17 empleados en 5 áreas, 2 cuentas de servicio, delegación de Helpdesk |
+| Tests de red con la zona atacante (0.4) | **23 / 23**: Kali llega a la DMZ y a corp, no al router ni al SOC, y las 3 apps responden |
+| Ciclo purple | Un `nmap` desde Kali contra el SOC generó 75 alertas en Wazuh, con los 7 puertos escaneados y MITRE T1046 |
 
 ## 6. Lecciones aprendidas
 
@@ -159,6 +171,14 @@ Con la estación Windows 11 y el SIEM aparecieron más:
 | Un test de login daba OK con cualquier contraseña | Un bind con `DirectoryEntry` desde WinRM acepta cualquier credencial | `ValidateCredentials`, más un caso negativo en el test | Un test que nunca falla no prueba nada: incluir siempre un control negativo |
 | El manager de Wazuh quedaba `failed` al bootear | Con 1 vCPU tarda más que los 90 s de timeout de systemd | Drop-in con `TimeoutStartSec=600` | Leer `journalctl`: "timeout" no es lo mismo que "error" |
 | Al reprovisionar, el script relanzó el instalador de Wazuh y se perdieron las contraseñas | El chequeo "¿está instalado?" miraba si el servicio estaba activo, y `tar > archivo` truncó el archivo antes de fallar | Preguntar al paquete con `dpkg-query`, escribir a un temporal y recuperar con `wazuh-passwords-tool.sh` | Idempotencia: preguntar por el estado correcto y nunca pisar un archivo bueno con uno a medio escribir |
+
+En la 0.4:
+
+| Síntoma | Causa raíz | Arreglo | Lección |
+|---|---|---|---|
+| La red de Kali andaba hasta reiniciar, y después volvía la ruta por la NAT | NetworkManager mostraba las placas como *connected (externally)*: las configuraba systemd-networkd, y los cambios con `nmcli` quedaban en conexiones temporales | Drop-ins de networkd (los de Ubuntu), NetworkManager fuera de esas placas, `resolv.conf` fijo | Antes de configurar, preguntar quién maneja realmente la placa. Y probar **siempre** después de reiniciar |
+| Cambié el `mem_limit` de una app y no se aplicó | `--provision-with dmz-apps` corría el script, pero no el paso que sube `compose.yml` | Nombrar el paso de copia (`dmz-compose`) y correr los dos | En Vagrant, un `file` provisioner sin nombre no se puede correr por separado |
+| Un test daba `CLOSED` en el puerto 1514 del SIEM | El SIEM estaba apagado: el test dependía de una VM que no declaraba | `Needs = 'soc-siem'` | Cada test declara todas las VMs de las que depende |
 
 Reglas de Wazuh y auditd: ver [docs/siem.md](docs/siem.md#lecciones).
 

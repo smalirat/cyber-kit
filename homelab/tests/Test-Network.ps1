@@ -13,10 +13,10 @@ $tests = @(
   @{ From = 'dmz-web';  Check = 'route';                       Expect = '10.10.30.1'; Desc = 'La DMZ sale a Internet por el router' }
   @{ From = 'dmz-web';  Check = 'dns deb.debian.org';          Expect = 'OK';         Desc = 'DNS resuelve vía router (dnsmasq)' }
   @{ From = 'dmz-web';  Check = 'http https://deb.debian.org'; Expect = 'OK';         Desc = 'NAT de salida funciona' }
-  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 22';          Expect = 'FILTERED';   Desc = 'DMZ NO puede administrar el SOC' }
-  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 1514';        Expect = 'OPEN';       Desc = 'DMZ llega al puerto de eventos de Wazuh (0.3)' }
-  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 9200';        Expect = 'FILTERED';   Desc = 'DMZ NO llega al indexer del SIEM' }
-  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 443';         Expect = 'FILTERED';   Desc = 'DMZ NO llega al dashboard del SIEM' }
+  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 22';          Expect = 'FILTERED';   Desc = 'DMZ NO puede administrar el SOC'; Needs = 'soc-siem' }
+  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 1514';        Expect = 'OPEN';       Desc = 'DMZ llega al puerto de eventos de Wazuh (0.3)'; Needs = 'soc-siem' }
+  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 9200';        Expect = 'FILTERED';   Desc = 'DMZ NO llega al indexer del SIEM'; Needs = 'soc-siem' }
+  @{ From = 'dmz-web';  Check = 'tcp 10.10.20.10 443';         Expect = 'FILTERED';   Desc = 'DMZ NO llega al dashboard del SIEM'; Needs = 'soc-siem' }
   @{ From = 'dmz-web';  Check = 'tcp 10.10.30.1 22';           Expect = 'FILTERED';   Desc = 'DMZ NO puede administrar el router' }
   @{ From = 'soc-siem'; Check = 'route';                       Expect = '10.10.20.1'; Desc = 'El SOC sale a Internet por el router' }
   @{ From = 'soc-siem'; Check = 'tcp 10.10.30.10 22';          Expect = 'OPEN';       Desc = 'El SOC administra la DMZ' }
@@ -25,6 +25,16 @@ $tests = @(
   @{ From = 'soc-siem'; Check = 'resolve corp-dc.lab.local';   Expect = '10.10.10.10'; Desc = 'El dominio resuelve al DC por su IP del lab (no la NAT)'; Needs = 'corp-dc' }
   @{ From = 'soc-siem'; Check = 'tcp 10.10.10.10 389';         Expect = 'OPEN';        Desc = 'El SOC llega al LDAP del DC'; Needs = 'corp-dc' }
   @{ From = 'dmz-web';  Check = 'tcp 10.10.10.10 445';         Expect = 'FILTERED';    Desc = 'La DMZ NO llega al SMB del DC'; Needs = 'corp-dc' }
+  # --- 0.4: zona atacante (alcance en docs/alcance.md) ---
+  @{ From = 'attacker-kali'; Check = 'route';                  Expect = '10.10.99.1'; Desc = 'Kali sale a Internet por el router (no por la NAT)' }
+  @{ From = 'attacker-kali'; Check = 'dns kali.download';      Expect = 'OK';         Desc = 'Kali resuelve DNS vía router (para apt)' }
+  @{ From = 'attacker-kali'; Check = 'tcp 10.10.99.1 22';      Expect = 'FILTERED';   Desc = 'El atacante NO administra el router' }
+  @{ From = 'attacker-kali'; Check = 'tcp 10.10.20.10 22';     Expect = 'FILTERED';   Desc = 'El atacante NO llega al SSH del SOC'; Needs = 'soc-siem' }
+  @{ From = 'attacker-kali'; Check = 'tcp 10.10.20.10 443';    Expect = 'FILTERED';   Desc = 'El atacante NO llega al dashboard del SIEM'; Needs = 'soc-siem' }
+  @{ From = 'attacker-kali'; Check = 'tcp 10.10.10.10 445';    Expect = 'OPEN';       Desc = 'El atacante llega al SMB del DC (assume breach)'; Needs = 'corp-dc' }
+  @{ From = 'attacker-kali'; Check = 'page http://10.10.30.10:3000 Juice'; Expect = 'FOUND'; Desc = 'Juice Shop responde'; Needs = 'dmz-web' }
+  @{ From = 'attacker-kali'; Check = 'page http://10.10.30.10:8080/login.php Damn';  Expect = 'FOUND'; Desc = 'DVWA responde'; Needs = 'dmz-web' }
+  @{ From = 'attacker-kali'; Check = 'page http://10.10.30.10:5000 VAmPI';   Expect = 'FOUND'; Desc = 'VAmPI responde'; Needs = 'dmz-web' }
 )
 
 # Máquinas encendidas: los tests que dependen de una VM apagada se saltean
@@ -33,7 +43,7 @@ $running = vagrant status --machine-readable | ForEach-Object { $f = $_ -split '
 $failed = 0
 $skipped = 0
 foreach ($t in $tests) {
-  if ($t.Needs -and $running -notcontains $t.Needs) { $skipped++; continue }
+  if ($running -notcontains $t.From -or ($t.Needs -and $running -notcontains $t.Needs)) { $skipped++; continue }
   $raw = vagrant ssh $t.From -c "lab-check $($t.Check)" 2>$null
   $got = ($raw | Where-Object { $_ -match '\S' } | Select-Object -Last 1)
   if ($null -ne $got) { $got = $got.Trim() }
