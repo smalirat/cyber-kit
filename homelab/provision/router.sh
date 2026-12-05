@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Router/firewall del homelab: forwarding, NAT de salida, política nftables y DNS (dnsmasq).
-# Uso: router.sh corp=10.10.10.1 soc=10.10.20.1 dmz=10.10.30.1 attacker=10.10.99.1 siem=IP dc=IP domain=lab.local
+# Uso: router.sh corp=10.10.10.1 soc=10.10.20.1 dmz=10.10.30.1 attacker=10.10.99.1 siem=IP dc=IP domain=lab.local [blocked=a.com,b.org]
 # Idempotente: se puede re-ejecutar con `vagrant provision router`.
 set -euo pipefail
 
 declare -A NET_IP=()
-SIEM_IP="" DC_IP="" DOMAIN="lab.local"
+SIEM_IP="" DC_IP="" DOMAIN="lab.local" BLOCKED=""
 for arg in "$@"; do
   key="${arg%%=*}" val="${arg#*=}"
   case "$key" in
     siem)   SIEM_IP="$val" ;;
     dc)     DC_IP="$val" ;;
     domain) DOMAIN="$val" ;;
+    blocked) BLOCKED="$val" ;;
     *)      NET_IP[$key]="$val" ;;
   esac
 done
@@ -53,6 +54,13 @@ cache-size=1000
 # Las consultas quedan en el journal: telemetría para el SIEM (proyecto 0.3).
 log-queries
 EOF
+
+# "Bloqueo de ISP" simulado (proyecto 5.5): "#" = contestar 0.0.0.0 y :: en vez de la IP real.
+# Es lo que hace un ISP que bloquea sólo en su DNS: el sitio sigue ahí, pero el resolver miente.
+IFS=',' read -ra BLOCKED_LIST <<< "$BLOCKED"
+for d in "${BLOCKED_LIST[@]}"; do
+  if [[ -n "$d" ]]; then echo "address=/${d}/#" >> /etc/dnsmasq.d/lab.conf; fi   # `if`, no `&&`: con set -e un falso al final abortaría
+done
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq

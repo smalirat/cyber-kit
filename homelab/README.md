@@ -1,6 +1,6 @@
 # Homelab de ciberseguridad
 
-![Rama](https://img.shields.io/badge/rama-0%20Homelab-black) ![Tipo](https://img.shields.io/badge/tipo-LAB-green) ![Origen](https://img.shields.io/badge/origen-Propio-lightgrey) ![Estado](https://img.shields.io/badge/estado-0.1%E2%80%930.4%20completos-brightgreen)
+![Rama](https://img.shields.io/badge/rama-0%20Homelab-black) ![Tipo](https://img.shields.io/badge/tipo-LAB-green) ![Origen](https://img.shields.io/badge/origen-Propio-lightgrey) ![Estado](https://img.shields.io/badge/estado-completo-brightgreen)
 
 > **TL;DR:** un laboratorio reproducible con un solo comando. Tiene 4 segmentos de red separados por un router-firewall con nftables, un dominio Active Directory con una empresa ficticia (y debilidades que se activan con un flag), un SIEM Wazuh que recibe telemetría de todas las máquinas, y una zona atacante con Kali frente a un catálogo de apps vulnerables. 46 tests automáticos verifican la red, el dominio y la ingesta de eventos. Sobre esta plataforma corren todos los proyectos ofensivos y defensivos del portfolio.
 
@@ -25,7 +25,6 @@ Para practicar y probar herramientas, hace falta un entorno realista que se pued
 | 0.2 | Dominio Active Directory | ✅ |
 | 0.3 | Stack de monitoreo (Wazuh) | ✅ |
 | 0.4 | Zona atacante y objetivos vulnerables | ✅ |
-| 0.5 | Plataforma: golden images, snapshots y CI | 🔜 |
 
 ## 3. Arquitectura
 
@@ -104,6 +103,9 @@ vagrant box add kalilinux/rolling --provider virtualbox
 $env:LAB_PROFILE = "ataque-web"; vagrant up
 .\tests\Test-Network.ps1
 vagrant ssh attacker-kali          # Antes de atacar: leer docs/alcance.md
+
+# 6. (5.5) Cliente liviano de corp + "ISP" que bloquea por DNS (~1.8 GB). Ver ../dns-blocking/
+$env:LAB_PROFILE = "dns"; vagrant up
 ```
 
 Modo vulnerable del dominio (ver [docs/vulnerabilidades.md](docs/vulnerabilidades.md)):

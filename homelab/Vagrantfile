@@ -64,6 +64,7 @@ Vagrant.configure("2") do |config|
       when "router"
         args = m["interfaces"].map { |n| "#{n['net']}=#{n['ip']}" }
         args << "siem=#{LAB['services']['siem']}" << "dc=#{LAB['services']['dc']}" << "domain=#{LAB['domain']}"
+        args << "blocked=#{Array(LAB['blocked_domains']).join(',')}"   # 5.5: bloqueo de ISP simulado
         node.vm.provision "shell", name: "router", path: "provision/router.sh", args: args
       when "linux", "siem", "kali"
         nic = m["interfaces"].first

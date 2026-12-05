@@ -29,7 +29,6 @@ Leyenda de origen: **P** propio · **I** integración de terceros · **C** contr
 | 0.2 | [Dominio Active Directory](homelab/) | LAB | P | ✅ |
 | 0.3 | [Stack de monitoreo](homelab/) | LAB | I | ✅ |
 | 0.4 | [Zona atacante y objetivos](homelab/) | OSS | I | ✅ |
-| 0.5 | [Plataforma de lab](homelab/) | TOOL | P | 🔜 |
 
 ### 1. Ofensiva (Red Team)
 | # | Proyecto | Tipo | Origen | Estado |
@@ -73,6 +72,7 @@ Leyenda de origen: **P** propio · **I** integración de terceros · **C** contr
 | 5.2 | [Seguridad de K8s](#) | OSS | I | 🔜 |
 | 5.3 | [Auditoría de AWS](#) | LAB | I | 🔜 |
 | 5.4 | [Identidad y PKI](#) | LAB | I | 🔜 |
+| 5.5 | [Lo que el DNS cifrado no oculta](dns-blocking/) | LAB+DETECT | P | 🚧 |
 
 ### 6. Gobernanza, riesgo y privacidad
 | # | Proyecto | Tipo | Origen | Estado |

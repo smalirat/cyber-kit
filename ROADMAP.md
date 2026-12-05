@@ -18,7 +18,7 @@
 
 | Prioridad | Rama | Por qué en ese orden |
 |---|---|---|
-| **0. Base** | 0. Homelab | Sin lab no hay dónde atacar ni qué defender. Hacé 0.1 a 0.3 al principio y sumá 0.4 y 0.5 cuando otra rama lo pida. |
+| **0. Base** | 0. Homelab | Sin lab no hay dónde atacar ni qué defender. Hacé 0.1 a 0.3 al principio y sumá 0.4 cuando otra rama lo pida. |
 | **1. Empezar** | 2. Defensiva (Blue Team) | Es donde más puestos junior hay (analista SOC o detection engineer). Además te da la telemetría que después vas a atacar. |
 | **2. Empezar en paralelo** | 1. Ofensiva (Red Team) | Usás el mismo lab: atacás, mirás qué registró el SIEM y escribís la detección. Ese ciclo *purple team* es lo que más diferencia tu portfolio. |
 | **3. Después** | 4. AppSec / DevSecOps | Tiene mucha demanda y te luce si programás. Conviene llegar sabiendo cómo se explota una app (rama 1). |
@@ -34,7 +34,7 @@
 | 1 | 2–4 | Blue + primeros ataques | 0.4, 2.1, 1.1, 2.2 | Casos de uso SOC + reglas Sigma con CI |
 | 2 | 4–7 | Purple team | 1.2, 1.4, 2.3 | Informe de pentest + kill chain de AD con sus detecciones |
 | 3 | 7–10 | AppSec | 4.1, 4.2, 4.3, 5.1 | Pipeline DevSecOps sobre una app propia |
-| 4 | 10–13 | Profundizar | 2.4, 3.1, 3.2, 1.5, 0.5 | Herramienta propia publicada + informe de malware |
+| 4 | 10–13 | Profundizar | 2.4, 3.1, 3.2, 1.5 | Herramienta propia publicada + informe de malware |
 | 5 | 13+ | Especialización | 4.4, 4.5, 5.2, 5.3, 5.4, 6.x, 3.3–3.4, 2.5 | Elegís un perfil (ver sección 4) |
 
 ---
@@ -55,7 +55,6 @@ Vive en [`homelab/`](homelab/). Todo lo demás corre encima.
 | 0.2 | 🟡 | `LAB` | **Dominio Active Directory** | DC y estación unidos a `lab.local`, con OUs, usuarios, GPOs y debilidades que se activan con un flag | Windows Server 2022 y Windows 10/11 (evaluación), PowerShell, BadBlood | Provisioning automático + documento de "vulnerabilidades sembradas" | Administración Windows y AD (la base de 1.4 y 2.1) |
 | 0.3 | 🟡 | `LAB` | **Stack de monitoreo** | Que todo el lab mande telemetría a un SIEM | Wazuh, Sysmon, auditd, logs de nftables y dnsmasq, Suricata (opcional) | Agentes desplegados automáticamente + verificación de ingesta | La base del Blue Team: 2.1 se construye encima |
 | 0.4 | 🟡 | `OSS` | **Zona atacante y objetivos** | Kali + un catálogo de apps vulnerables en contenedores | Kali, Docker Compose, Juice Shop, DVWA, crAPI, VAmPI | Catálogo levantable por perfil + guía de alcance | Integración de herramientas de terceros |
-| 0.5 | 🟠 | `TOOL` | **Plataforma de lab** | Golden images, snapshots y reset, perfiles, CI | Packer, Ansible, GitHub Actions | CLI `lab` (up/reset/snapshot/status) + imágenes propias + CI que valida la configuración | Automatización de plataforma, mentalidad DevOps |
 
 ### Rama 5 — Infraestructura, identidad y sistemas
 
@@ -65,6 +64,7 @@ Vive en [`homelab/`](homelab/). Todo lo demás corre encima.
 | 5.2 | 🟡 | `OSS` | **Seguridad de contenedores y K8s** | Escanear, aplicar políticas y detectar en runtime en un clúster local | kind/k3s, Trivy, kube-bench, Kyverno, Falco | Políticas versionadas + reglas Falco propias + write-up de un ataque mitigado | Seguridad cloud-native, uso real de herramientas CNCF |
 | 5.3 | 🟠 | `LAB` | **Auditoría y remediación en AWS** | Desplegar un escenario vulnerable, auditarlo y corregirlo en código | CloudGoat, Prowler, ScoutSuite, Pacu, Terraform | Hallazgos + PR de Terraform que los corrige + informe | IAM en la nube, gestión de postura (CSPM), pensar en IaC |
 | 5.4 | 🔴 | `LAB` | **Identidad y PKI** | SSO con MFA para los servicios del lab y mTLS entre servicios | Keycloak/Authentik, step-ca, OAuth2/OIDC, rotación de certificados | Arquitectura de identidad + configuración + análisis de amenazas | IAM, criptografía aplicada, Zero Trust con fundamentos |
+| 5.5 | 🟡 | `LAB`+`DETECT` | **[Lo que el DNS cifrado no oculta](dns-blocking/)** | Mostrar qué ve el ISP con DNS público, DoT, DoH y ECH, y usar esa visibilidad para detectar y bloquear el DNS que saltea al resolver corporativo | tcpdump/tshark, dnsmasq, Suricata, Wazuh, nftables | Capturas por escenario + reglas de detección + política con tests antes/después | Redes y TLS a nivel de paquete, telemetría de red, privacidad con fundamentos |
 
 ### Rama 2 — Defensiva (Blue Team) · empezar acá
 
@@ -128,5 +128,5 @@ Vive en [`homelab/`](homelab/). Todo lo demás corre encima.
 | Pentester | 1.2, 1.4, 1.5, 4.3 |
 | AppSec / DevSecOps | 4.2, 4.4, 4.1, 4.5 |
 | Cloud Security | 5.3, 5.2, 4.2, 6.4 |
-| Plataforma / Infra Security | 0.5, 0.1, 5.1, 5.2 |
+| Plataforma / Infra Security | 0.1, 5.1, 5.2, 5.4 |
 | DFIR | 3.1, 3.2, 2.3, 3.4 |

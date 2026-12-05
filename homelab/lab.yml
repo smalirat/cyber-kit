@@ -29,6 +29,10 @@ wazuh:
 # Configuración de Sysmon de SwiftOnSecurity, fijada a un commit para que el lab sea reproducible
 sysmon_config: https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/1836897f12fbd6a0a473665ef6abc34a6b497e31/sysmonconfig-export.xml
 
+# "Bloqueo de ISP" simulado (proyecto 5.5): dnsmasq contesta 0.0.0.0 para estos dominios,
+# como un ISP que cumple una orden de bloqueo sólo en su DNS. Lista vacía = sin bloqueo.
+blocked_domains: [example.org]
+
 services:
   siem: 10.10.20.10
   dc: 10.10.10.10
@@ -86,6 +90,16 @@ machines:
     interfaces:
       - { net: corp, ip: 10.10.10.21 }
 
+  # --- Cliente liviano de corp (5.5): un "usuario" Linux fuera del dominio, para pruebas de red ---
+  corp-lnx01:
+    project: "5.5"
+    role: linux
+    box: linux
+    memory: 1024
+    cpus: 1
+    interfaces:
+      - { net: corp, ip: 10.10.10.31 }
+
   # --- Zona atacante (0.4) ---
   attacker-kali:
     project: "0.4"
@@ -103,3 +117,4 @@ profiles:
   blue:       [router, soc-siem, corp-dc, corp-ws01]                   # ~9.8 GB
   red:        [router, attacker-kali, corp-dc, corp-ws01, dmz-web]     # ~9.8 GB
   ataque-web: [router, attacker-kali, dmz-web]                         # ~4.8 GB: Kali contra las apps de la DMZ
+  dns:        [router, corp-lnx01]                                     # ~1.8 GB: proyecto 5.5 (sumar soc-siem desde la etapa 2)

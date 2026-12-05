@@ -6,7 +6,7 @@ Formato corto tipo ADR: contexto → decisión → consecuencias.
 
 - **Contexto:** el lab tiene que correr en una PC hogareña con Windows, sin un servidor dedicado. Las ediciones Home de Windows no traen el Administrador de Hyper-V, y Proxmox necesitaría una máquina aparte.
 - **Decisión:** VirtualBox como hipervisor y Vagrant para declarar las VMs en código. La configuración vive en `lab.yml`.
-- **Consecuencias:** gratis, reproducible y documentado como código. Más adelante se puede migrar a Proxmox con Terraform (proyecto 0.5) sin cambiar el diseño de red.
+- **Consecuencias:** gratis, reproducible y documentado como código. Más adelante se puede migrar a Proxmox con Terraform (en un futuro proyecto de plataforma) sin cambiar el diseño de red.
 
 ## D-02 · Router Linux con nftables en lugar de OPNsense o pfSense
 
@@ -50,7 +50,7 @@ Formato corto tipo ADR: contexto → decisión → consecuencias.
 
 ## D-07 · Controlador de dominio en Server Core, con boxes de gusztavvargadr
 
-- **Contexto:** el DC necesita Windows Server. Las licencias de evaluación sirven 180 días, y armar una box propia con Packer es un proyecto en sí mismo (queda para 0.5).
+- **Contexto:** el DC necesita Windows Server. Las licencias de evaluación sirven 180 días, y armar una box propia con Packer es un proyecto en sí mismo (queda para un futuro proyecto de plataforma).
 - **Decisión:**
   - Usar las boxes públicas `gusztavvargadr/windows-server-2022-standard-core` y `gusztavvargadr/windows-11`, que traen WinRM listo para Vagrant.
   - Usar **Server Core**, sin escritorio: consume menos RAM y disco, y se administra 100 % por PowerShell, que es lo que se automatiza de todos modos.
@@ -141,3 +141,12 @@ Formato corto tipo ADR: contexto → decisión → consecuencias.
   - `lab-check` pasa a ser un archivo propio (`provision/lab-check`) que instalan Ubuntu y Kali.
   - Kali **no** tiene agente de Wazuh: en un escenario real el atacante no reporta al SIEM de la víctima. Lo que se detecta, se detecta desde los objetivos y el router.
 - **Consecuencias:** las reglas de lo que el atacante puede y no puede tocar están en [alcance.md](alcance.md) y se verifican en `Test-Network.ps1`.
+
+## D-17 · Bloqueo de ISP simulado y un cliente Linux liviano en corp (5.5)
+
+- **Contexto:** el proyecto 5.5 necesita un "ISP" que bloquee por DNS y un usuario que intente esquivarlo. El único cliente de corp era `corp-ws01` (Windows 11, 3 GB, y necesita al DC).
+- **Decisión:**
+  - `blocked_domains` en `lab.yml`: el router agrega `address=/<dominio>/#` a dnsmasq, que contesta `0.0.0.0` y `::`. Es lo que hace un ISP que cumple una orden de bloqueo sólo en su DNS: el sitio sigue accesible si conocés su IP. Por defecto bloquea `example.org`, reservado para documentación, así nunca se bloquea nada real del lab.
+  - `corp-lnx01`: Ubuntu de 1 GB en corp, con el mismo `linux-client.sh` y agente de Wazuh que el resto. Nuevo perfil `dns` (router + corp-lnx01, ~1.8 GB).
+  - Las herramientas de captura (tcpdump, tshark) y de prueba (kdig) las instala el propio proyecto (`Invoke-Escenario.ps1 -Preparar`), no el homelab: no son parte de la plataforma.
+- **Consecuencias:** si el router ya existía, el bloqueo se aplica con `vagrant provision router --provision-with router`.
